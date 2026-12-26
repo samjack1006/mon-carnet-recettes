@@ -27,14 +27,17 @@ function showDetail(r){
  $("detailContent").innerHTML=`<div class="dialog-head"><span class="eyebrow">${esc(r.category||"RECETTE")}</span><button class="close" data-close="detailDialog">×</button></div>${photo}<h2 class="detail-title">${esc(r.name)}</h2><p class="muted small">${Number(r.servings)||4} personnes · ${esc(r.tags||"")}</p><div class="detail-section"><h3>Ingrédients</h3><ul>${(r.ingredients||"").split("\n").filter(Boolean).map(x=>`<li>${esc(x)}</li>`).join("")||"<li>À compléter</li>"}</ul></div><div class="detail-section"><h3>Préparation</h3><p>${esc(r.steps||"Aucune préparation renseignée.").replace(/\n/g,"<br>")}</p></div><div class="detail-buttons"><button class="primary" id="addShopping" data-id="${r.id}">Ajouter aux courses</button><button class="secondary" id="editCurrent" data-id="${r.id}">Modifier</button><button class="secondary" id="deleteCurrent" data-id="${r.id}">Supprimer</button></div>`;
  $("detailDialog").showModal();
 }
-function parseIngredients(){let rows=[];for(const id of selected){const r=recipes.find(x=>x.id===id);if(r)(r.ingredients||"").split("\n").map(s=>s.trim()).filter(Boolean).forEach(s=>rows.push(s))}return [...new Set(rows)]}
+function parseIngredients(){let rows=[];for(const id of selected){const r=recipes.find(x=>x.id===id);if(r)(r.ingredients||"").split("\n").map(s=>s.trim()).filter(Boolean).forEach(s=>rows.push(s))}const n=new Map();rows.forEach(x=>n.set(x,(n.get(x)||0)+1));return [...n].map(([x,c])=>c>1?`${x} (×${c})`:x)}
+const atHome=new Set();
+function toBuy(){return parseIngredients().filter(x=>!atHome.has(x))}
 function renderShopping(){
  const choices=recipes.map(r=>`<label class="shopping-recipe"><input type="checkbox" data-select="${r.id}" ${selected.has(r.id)?"checked":""}><span>${esc(r.name)}</span></label>`).join("");
  const list=parseIngredients();
- $("shoppingContent").innerHTML=`<h3 class="detail-section">Choisir les recettes</h3>${choices||'<p class="muted">Ajoutez d’abord des recettes à votre carnet.</p>'}<div class="detail-buttons"><button class="primary" id="shareList" ${list.length?"":"disabled"}>Partager avec Rappels</button><button class="secondary" id="copyList" ${list.length?"":"disabled"}>Copier la liste</button><button class="secondary" id="downloadList" ${list.length?"":"disabled"}>Exporter en .txt</button></div><div class="shopping-list"><h3>Ingrédients à acheter</h3>${list.length?`<ul>${list.map(x=>`<li>□ ${esc(x)}</li>`).join("")}</ul>`:'<p class="muted">Sélectionnez une ou plusieurs recettes.</p>'}</div>`;
+ $("shoppingContent").innerHTML=`<h3 class="detail-section">Choisir les recettes</h3>${choices||'<p class="muted">Ajoutez d’abord des recettes à votre carnet.</p>'}<div class="detail-buttons"><button class="primary" id="sendReminders" ${list.length?"":"disabled"}>Envoyer dans Rappels</button><button class="secondary" id="shareList" ${list.length?"":"disabled"}>Partager la liste</button><button class="secondary" id="copyList" ${list.length?"":"disabled"}>Copier la liste</button><button class="secondary" id="downloadList" ${list.length?"":"disabled"}>Exporter en .txt</button></div><div class="shopping-list"><h3>Ingrédients à acheter</h3>${list.length?`<p class="muted small">Décochez ce que vous avez déjà.</p>${list.map(x=>`<label class="shopping-recipe"><input type="checkbox" data-item="${esc(x)}" ${atHome.has(x)?"":"checked"}><span>${esc(x)}</span></label>`).join("")}`:'<p class="muted">Sélectionnez une ou plusieurs recettes.</p>'}</div>`;
 }
 async function refresh(){recipes=await all();recipes.sort((a,b)=>b.updated-a.updated);render();if(!$("shoppingView").classList.contains("hidden"))renderShopping()}
-function shoppingText(){return "LISTE DE COURSES\n\n"+parseIngredients().map(x=>"☐ "+x).join("\n")}
+function shoppingText(){return toBuy().join("\n")}
+function sendReminders(){const t=shoppingText();if(!t){toast("Rien à envoyer");return}location.href="shortcuts://run-shortcut?name="+encodeURIComponent("Courses")+"&input=text&text="+encodeURIComponent(t)}
 async function shareList(){const text=shoppingText();if(navigator.share){try{await navigator.share({title:"Ma liste de courses",text})}catch(e){}}else{await navigator.clipboard.writeText(text);toast("Liste copiée. Collez-la dans Rappels.")}}
 document.addEventListener("click",async e=>{
  const t=e.target.closest("button,[data-open],[data-cat]");
@@ -46,13 +49,14 @@ document.addEventListener("click",async e=>{
  if(t.id==="addShopping"){selected.add(t.dataset.id);$("detailDialog").close();render();renderShopping();$("recipesView").classList.add("hidden");$("shoppingView").classList.remove("hidden");document.querySelectorAll(".tab").forEach(x=>x.classList.toggle("active",x.dataset.view==="shopping"))}
  if(t.id==="editCurrent"){const r=recipes.find(x=>x.id===t.dataset.id);$("detailDialog").close();editRecipe(r)}
  if(t.id==="deleteCurrent"){if(confirm("Supprimer cette recette ?")){await remove(t.dataset.id);selected.delete(t.dataset.id);$("detailDialog").close();await refresh();toast("Recette supprimée")}}
+ if(t.id==="sendReminders")sendReminders();
  if(t.id==="shareList")shareList();
  if(t.id==="copyList"){await navigator.clipboard.writeText(shoppingText());toast("Liste copiée")}
  if(t.id==="downloadList"){const a=document.createElement("a");a.href=URL.createObjectURL(new Blob([shoppingText()],{type:"text/plain"}));a.download="liste-de-courses.txt";a.click();URL.revokeObjectURL(a.href)}
 });
 document.querySelectorAll(".tab").forEach(b=>b.addEventListener("click",()=>{document.querySelectorAll(".tab").forEach(x=>x.classList.toggle("active",x===b));$("recipesView").classList.toggle("hidden",b.dataset.view!=="recipes");$("shoppingView").classList.toggle("hidden",b.dataset.view!=="shopping");if(b.dataset.view==="shopping")renderShopping()}));
 $("search").addEventListener("input",render);
-$("shoppingContent").addEventListener("change",e=>{if(e.target.dataset.select){e.target.checked?selected.add(e.target.dataset.select):selected.delete(e.target.dataset.select);renderShopping();$("cartCount").textContent=selected.size}});
+$("shoppingContent").addEventListener("change",e=>{if(e.target.dataset.item){e.target.checked?atHome.delete(e.target.dataset.item):atHome.add(e.target.dataset.item)}if(e.target.dataset.select){e.target.checked?selected.add(e.target.dataset.select):selected.delete(e.target.dataset.select);renderShopping();$("cartCount").textContent=selected.size}});
 $("recipeForm").addEventListener("submit",async e=>{
  e.preventDefault();
  const id=$("recipeId").value||uid(), old=recipes.find(r=>r.id===id);
