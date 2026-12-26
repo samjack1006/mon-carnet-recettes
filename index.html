@@ -42,6 +42,16 @@
     <p class="muted">Choisissez les recettes à préparer. Les ingrédients seront rassemblés ici.</p>
     <div id="shoppingContent"></div>
   </section>
+  <section class="backup">
+    <h2>Sauvegarde</h2>
+    <p class="muted small">Gardez une copie de vos recettes et photos en dehors de l'application.</p>
+    <div class="detail-buttons">
+      <button type="button" class="primary" id="prepareBackup">Préparer la sauvegarde</button>
+      <button type="button" class="secondary hidden" id="saveBackup">Enregistrer le fichier</button>
+    </div>
+    <label class="field">Restaurer une sauvegarde<input type="file" id="restoreFile" accept=".json,application/json"></label>
+    <p id="backupStatus" class="small" role="status"></p>
+  </section>
 </main>
 
 <button id="fab" class="fab" aria-label="Ajouter une recette">＋</button>
@@ -54,6 +64,12 @@
     <div class="two">
       <label class="field">Catégorie<select id="category"><option>Plats</option><option>Entrées</option><option>Accompagnements</option><option>Desserts</option><option>Pâtisserie</option><option>Sauces</option><option>Apéritifs</option><option>Autres</option></select></label>
       <label class="field">Personnes<input id="servings" type="number" min="1" value="4"></label>
+    </div>
+    <label class="field">Lire le texte d'une photo <span class="hint">Cadrez de près, bien à plat, avec une bonne lumière</span><input id="ocrPhoto" type="file" accept="image/*"></label>
+    <p id="ocrStatus" class="small" role="status"></p>
+    <div id="ocrResult" class="hidden">
+      <label class="field">Texte reconnu <span class="hint">Sélectionnez un passage pour n'ajouter que celui-ci</span><textarea id="ocrText" rows="7"></textarea></label>
+      <div class="detail-buttons"><button type="button" class="secondary" id="ocrToIngredients">Ajouter aux ingrédients</button><button type="button" class="secondary" id="ocrToSteps">Ajouter à la préparation</button></div>
     </div>
     <label class="field">Ingrédients <span class="hint">Un ingrédient par ligne, avec quantité si possible</span><textarea id="ingredients" rows="5" placeholder="200 g de farine&#10;3 œufs&#10;20 cl de crème"></textarea></label>
     <label class="field">Préparation<textarea id="steps" rows="4" placeholder="Décrivez les étapes…"></textarea></label>
@@ -69,5 +85,7 @@
 </dialog>
 <div id="toast" role="status" class="toast"></div>
 <script src="app.js"></script>
+<script src="backup.js"></script>
+<script src="ocr.js"></script>
 </body>
 </html>
